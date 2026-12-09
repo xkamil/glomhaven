@@ -1,0 +1,326 @@
+@font-face { font-family: "Pirata"; src: url("assets/fonts/PirataOne-Gloomhaven.woff") format("woff"); }
+@font-face { font-family: "Germania"; src: url("assets/fonts/germaniaone.woff") format("woff"); }
+@font-face { font-family: "Markazi"; src: url("assets/fonts/markazi.woff") format("woff"); }
+
+:root {
+  --bg: #1b1410;
+  --panel: #2c2018;
+  --edge: #5a4330;
+  --gold: #c9a45c;
+  --gold-hi: #f0d48a;
+  --text: #ecdfc4;
+  --muted: #a99476;
+  --elite: #e8c443;
+  --normal: #f4f0e6;
+  --radius: 8px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: grid; grid-template-rows: auto auto 1fr; height: 100vh; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(120, 80, 40, .18), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(90, 30, 20, .25), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  font-family: "Markazi", Georgia, serif; font-size: 20px; line-height: 1.2;
+}
+button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+img { display: block; }
+.title { font-family: "Pirata", serif; font-weight: normal; }
+.muted { color: var(--muted); }
+
+/* buttons */
+.btn {
+  background: linear-gradient(#4a3524, #2e2016); border: 1px solid var(--gold); border-radius: var(--radius);
+  color: var(--gold-hi); padding: 4px 14px; cursor: pointer; font-family: "Germania", serif; font-size: 18px; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.25); }
+.btn:disabled { opacity: .35; cursor: default; }
+.btn.big { font-family: "Pirata", serif; font-size: 30px; padding: 4px 28px; }
+.btn.primary:not(:disabled) { background: linear-gradient(#9a2f20, #5e1910); border-color: var(--gold-hi); color: #fff3d6; box-shadow: 0 0 16px rgba(220, 80, 50, .5); }
+select {
+  background: #120d09; border: 1px solid var(--gold); border-radius: var(--radius); padding: 4px 8px; color: var(--gold-hi);
+  font-family: "Germania", serif; font-size: 18px;
+}
+
+/* header */
+header {
+  display: flex; align-items: center; gap: 22px; padding: 8px 18px 20px;
+  background: linear-gradient(#3a2a1d, #22180f); border-bottom: 2px solid var(--gold);
+}
+header .logo { height: 36px; }
+.field { display: flex; flex-direction: column; gap: 2px; }
+.field .k { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.round { text-align: center; }
+.round .v { font-family: "Pirata", serif; font-size: 42px; color: var(--gold-hi); line-height: .9; }
+.spacer { flex: 1; }
+
+
+/* setup bar: players + monsters toggles */
+#setup {
+  display: flex; gap: 26px; align-items: center; flex-wrap: wrap; padding: 8px 18px;
+  background: rgba(0,0,0,.3); border-bottom: 1px solid var(--edge);
+}
+#setup .grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#setup .lbl { color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: .5px; margin-right: 4px; }
+.tog {
+  display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border-radius: 999px;
+  border: 1px solid var(--edge); background: #120d09; cursor: pointer; opacity: .45; font-size: 17px;
+}
+.tog img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.tog.on { opacity: 1; border-color: var(--gold); background: #3a2a1d; }
+
+/* layout */
+main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+aside { border-right: 2px solid var(--edge); background: rgba(0,0,0,.25); padding: 8px 12px; display: flex; flex-direction: column; min-height: 0; }
+#order { flex: 1; overflow-y: auto; min-height: 0; }
+aside h2 { font-family: "Pirata", serif; font-weight: normal; font-size: 28px; color: var(--gold); margin: 4px 2px 8px; }
+#board { overflow-y: auto; padding: 14px 18px 40px; min-height: 0; }
+
+/* order tiles */
+.tile {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin-bottom: 6px;
+  border: 2px solid var(--edge); border-radius: var(--radius); background: var(--panel);
+  cursor: pointer; user-select: none; transition: opacity .15s;
+}
+.tile img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: #000; flex: none; }
+.tile .ini { font-family: "Pirata", serif; font-size: 34px; width: 44px; text-align: center; color: var(--gold-hi); flex: none; }
+.tile .nm { flex: 1; font-size: 20px; line-height: 1.05; }
+.tile .nm small { display: block; font-size: 14px; color: var(--muted); }
+.tile.mtile { background: linear-gradient(90deg, #3a1d16, var(--panel)); }
+.tile.next { border-color: var(--gold-hi); box-shadow: 0 0 12px rgba(255, 190, 100, .45); }
+.tile.done { opacity: .3; }
+.tile.done .ini { text-decoration: line-through; }
+.tile.input { cursor: default; }
+.tile input[type=number] {
+  width: 62px; height: 46px; text-align: center; font-family: "Pirata", serif; font-size: 30px;
+  background: #120d09; border: 2px solid var(--gold); border-radius: var(--radius); color: var(--gold-hi);
+}
+.tile input[type=number]:disabled { opacity: .4; }
+.tile label { font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.hint { font-size: 16px; color: var(--muted); padding: 4px 2px 10px; }
+
+/* attack modifier deck */
+#amdeck {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px;
+}
+#amdeck h3 { font-family: "Pirata", serif; font-weight: normal; font-size: 26px; color: var(--gold); margin: 0; }
+.am-btns { display: flex; flex-direction: column; gap: 6px; }
+.am-btns .row { display: flex; gap: 6px; }
+.am-shown { display: flex; gap: 10px; align-items: center; min-height: 120px; }
+.am-shown img { height: 120px; border-radius: 8px; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+.am-shown img.flash { animation: flash .45s; }
+.am-shown img.dim { opacity: .35; }
+@keyframes flash { from { transform: scale(1.25) rotate(-3deg); } }
+.am-info { font-size: 17px; color: var(--muted); line-height: 1.4; }
+.am-info b { color: var(--gold-hi); font-weight: normal; }
+.am-info .warn { color: #f08a5d; }
+.am-shown .vs { font-family: "Pirata", serif; font-size: 22px; color: var(--muted); }
+
+/* monster groups */
+#mons { display: grid; grid-template-columns: repeat(auto-fill, minmax(720px, 1fr)); gap: 14px; }
+.mon {
+  background: linear-gradient(160deg, #33241a, #1f1610); border: 2px solid var(--edge); border-radius: 12px;
+  padding: 10px 12px; display: grid; grid-template-columns: 250px 1fr; gap: 12px; align-items: start;
+}
+.mon.boss { border-color: #8e2a20; }
+.mon-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.mon-head img { width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; background: #000; }
+.mon-head .nm { font-family: "Pirata", serif; font-size: 30px; color: var(--gold-hi); line-height: 1; flex: 1; }
+.mon-head .nm small { display: block; font-family: "Markazi", serif; font-size: 14px; color: var(--muted); }
+.mon-head .ini { font-family: "Pirata", serif; font-size: 44px; color: var(--gold-hi); line-height: 1; }
+
+table.stats { width: 100%; border-collapse: collapse; }
+table.stats th { font-weight: normal; font-size: 14px; color: var(--muted); }
+table.stats td { text-align: center; font-family: "Pirata", serif; font-size: 28px; padding: 0 4px; }
+table.stats td.k { text-align: left; font-family: "Markazi", serif; font-size: 17px; color: var(--muted); }
+table.stats td.k img { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin-right: 4px; filter: invert(.8) sepia(.4); }
+.n { color: var(--normal); }
+.e { color: var(--elite); }
+.fx { font-size: 16px; color: var(--muted); margin-top: 6px; line-height: 1.3; }
+.fx b { color: var(--text); font-weight: normal; }
+.fx .sl { color: var(--muted); }
+.fx img { width: 16px; height: 16px; display: inline-block; vertical-align: -2px; }
+
+.card-col { display: flex; flex-direction: column; gap: 8px; }
+.card-img { width: 100%; max-width: 400px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.6); }
+.card-img.back { filter: brightness(.55); }
+.calc { display: flex; gap: 18px; flex-wrap: wrap; font-size: 19px; align-items: baseline; }
+.calc .n, .calc .e { font-family: "Pirata", serif; font-size: 30px; }
+.calc .sl { color: var(--muted); font-size: 22px; }
+.special { font-size: 17px; line-height: 1.3; background: rgba(0,0,0,.3); border-radius: var(--radius); padding: 6px 10px; }
+.special b { color: var(--gold-hi); font-weight: normal; }
+
+.empty { text-align: center; padding: 60px 20px; color: var(--muted); font-size: 22px; }
+.empty .title { font-size: 46px; color: var(--gold-hi); }
+
+/* ---------- polska karta zdolności w stylu gry ---------- */
+.pcard {
+  width: 100%; max-width: 460px; min-height: 260px; border-radius: 12px; overflow: hidden; position: relative;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(255, 60, 40, .18), transparent 55%),
+    radial-gradient(ellipse at 80% 80%, rgba(0, 0, 0, .35), transparent 60%),
+    repeating-radial-gradient(circle at 20% 30%, rgba(0,0,0,.06) 0 3px, transparent 3px 9px),
+    linear-gradient(160deg, #8f1c17, #5c0f0c 60%, #430a08);
+  box-shadow: 0 4px 14px rgba(0,0,0,.7), inset 0 0 0 2px #2a0806;
+  color: #fff; display: flex; flex-direction: column;
+}
+.pc-top {
+  display: flex; align-items: center; gap: 10px; height: 62px; padding-right: 14px;
+  background: linear-gradient(#b9bcc0, #7b7f85 55%, #5d6166); border-bottom: 3px solid #3b3e42;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 92% 100%, 0 100%);
+}
+.pc-ini {
+  width: 76px; height: 100%; display: grid; place-items: center; flex: none;
+  background: linear-gradient(#3e4246, #23262a); color: #fff;
+  font-family: "Pirata", serif; font-size: 50px; line-height: 1; text-shadow: 0 2px 2px #000;
+}
+.pc-name { flex: 1; font-family: "Pirata", serif; font-size: 32px; color: #fff; text-shadow: 0 2px 3px #000; text-align: center; line-height: 1; }
+.pc-sh { font-size: 28px; color: #fff; text-shadow: 0 1px 2px #000; }
+.pc-body { flex: 1; padding: 12px 18px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.pcard.back { background: repeating-linear-gradient(45deg, #4a1712 0 10px, #3a110d 10px 20px); box-shadow: inset 0 0 0 3px var(--gold); }
+.pcard.back .pc-body { font-family: "Pirata", serif; font-size: 30px; color: var(--gold-hi); }
+
+.pa { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 30px; font-weight: 600; text-shadow: 0 2px 3px rgba(0,0,0,.7); }
+.pa b { font-family: "Pirata", serif; font-weight: normal; font-size: 38px; }
+.pa b.n { color: #fff; }
+.pa b.e { color: #ffd84a; }
+.pa .sl { color: #e8b0a8; font-size: 28px; }
+.pa.small { font-size: 23px; }
+.pa.small b { font-size: 28px; }
+.pa.note { font-size: 21px; font-style: italic; font-weight: normal; max-width: 95%; }
+.pa .ic { width: 34px; height: 34px; filter: invert(1) drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.pa.small .ic { width: 26px; height: 26px; }
+.pa .ic.keep { filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.pa i { font-weight: normal; }
+.el-x { position: relative; display: inline-block; }
+.el-x::after { content: "✕"; position: absolute; right: -6px; bottom: -6px; color: #fff; font-size: 20px; font-weight: bold; text-shadow: 0 0 3px #000; }
+.consume { border-left: 3px solid rgba(255,255,255,.5); padding-left: 10px; margin: 2px 0 4px; }
+.concat { display: flex; flex-direction: column; align-items: center; }
+.and { font-size: 20px; font-style: italic; color: #f0c8c0; }
+.sep { color: rgba(255,255,255,.75); font-size: 18px; letter-spacing: 3px; line-height: 1; margin: 2px 0; }
+.special { display: flex; flex-direction: column; align-items: center; }
+.area { margin: 4px 0; }
+
+/* ---------- większe, wyraźne czcionki ---------- */
+body { font-size: 22px; }
+header { padding-bottom: 26px; }
+.field .k, .round .k { font-size: 16px; color: var(--text); }
+#setup .lbl { font-size: 18px; color: var(--text); }
+.tog { font-size: 20px; }
+.tile .nm { font-size: 23px; }
+.tile .nm small { font-size: 18px; color: var(--text); opacity: .85; }
+.tile label { font-size: 18px; color: var(--text); }
+.hint { font-size: 19px; color: var(--text); }
+.am-info { font-size: 22px; color: var(--text); line-height: 1.45; }
+.am-info b { font-family: "Pirata", serif; font-size: 28px; }
+.btn { font-size: 21px; }
+.mon-head .nm small { font-size: 18px; color: var(--text); }
+table.stats th { font-size: 18px; }
+table.stats td { font-size: 34px; }
+table.stats td.k { font-size: 21px; color: var(--text); }
+table.stats td.k img { width: 22px; height: 22px; }
+.fx { font-size: 20px; color: var(--text); line-height: 1.4; }
+.fx b { color: var(--gold-hi); }
+.fx img { width: 20px; height: 20px; }
+.mon { grid-template-columns: 270px 1fr; }
+.mon { align-content: start; }
+
+/* ---------- kolejność: kafle o ~20% niższe ---------- */
+.tile { padding: 4px 8px; margin-bottom: 5px; gap: 8px; }
+.tile img { width: 36px; height: 36px; }
+.tile .ini { font-size: 28px; width: 38px; }
+.tile .nm { font-size: 19px; }
+.tile .nm small { font-size: 15px; }
+.tile label { font-size: 15px; }
+.tile input[type=number] { width: 54px; height: 36px; font-size: 24px; }
+
+/* ---------- plansza żywiołów (pod kolejnością) ---------- */
+#elboard { flex: none; border-top: 2px solid var(--edge); padding-top: 6px; margin-top: 6px; }
+#elboard:empty { display: none; }
+#elboard h2 { margin: 0 2px 6px; font-size: 26px; }
+.elb {
+  display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 3px 6px; align-items: center; justify-items: center;
+  background: linear-gradient(#2a1d14, #17100b); border: 2px solid var(--gold); border-radius: 10px; padding: 6px;
+  box-shadow: inset 0 0 12px rgba(0,0,0,.7);
+}
+.elb-lbl { font-size: 17px; color: var(--text); text-align: center; }
+.elb-name { font-size: 20px; color: var(--text); justify-self: start; padding-right: 4px; }
+.elb-lbl.r2 { color: var(--gold-hi); }
+.elb-lbl.r0 { color: var(--muted); }
+.elb-cell {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(circle, #0e0a07 55%, #241910); border: 1px solid #4a3828;
+}
+.elb-cell:hover { border-color: var(--gold); }
+.elb-cell img { width: 88%; height: 88%; }
+.elb-cell.r2.on { border: 2px solid var(--gold-hi); box-shadow: 0 0 12px 3px rgba(255, 210, 120, .6); }
+.elb-cell.r1.on { border: 2px dashed var(--gold); }
+.elb-cell.r1.on img { opacity: .75; filter: saturate(.6); }
+.elb-cell.r0.on img { filter: grayscale(1) brightness(.45); }
+
+/* ---------- potwory: większe ikony statystyk ---------- */
+table.stats td.k .sk { display: inline-flex; align-items: center; gap: 8px; }
+table.stats td.k img { width: 34px; height: 34px; margin: 0; vertical-align: middle; }
+
+/* ---------- zwykły vs elita ---------- */
+table.stats { border-collapse: separate; border-spacing: 6px 0; }
+table.stats td.n, table.stats td.e { width: 74px; }
+table.stats td.n { background: rgba(244, 240, 230, .07); border-left: 3px solid rgba(244, 240, 230, .55); }
+table.stats td.e { background: rgba(232, 196, 67, .14); border-left: 3px solid var(--elite); color: var(--elite); text-shadow: 0 0 10px rgba(232, 196, 67, .35); }
+table.stats tr:last-child td.n, table.stats tr:last-child td.e { border-radius: 0 0 8px 8px; }
+table.stats th { padding-bottom: 4px; }
+.badge {
+  display: inline-block; padding: 1px 10px; border-radius: 999px; font-family: "Germania", serif;
+  font-size: 16px; letter-spacing: .3px; line-height: 1.3;
+}
+.badge.n { background: #e9e3d4; color: #2a1d14; }
+.badge.e { background: linear-gradient(#f4d35e, #c99a1e); color: #2a1a05; box-shadow: 0 0 8px rgba(232, 196, 67, .5); }
+.fx-row { padding: 3px 0 3px 8px; margin-top: 4px; border-left: 3px solid; border-radius: 2px; }
+.fx-row.n { border-color: rgba(244, 240, 230, .55); }
+.fx-row.e { border-color: var(--elite); background: rgba(232, 196, 67, .08); }
+.fx-row .badge { margin-right: 4px; vertical-align: 1px; }
+
+/* ---------- karty zdolności potworów ~15% mniejsze ---------- */
+.pcard { zoom: .85; }
+
+/* ---------- podgląd talii potwora ---------- */
+.card-col { cursor: zoom-in; }
+#deckmodal {
+  position: fixed; inset: 0; z-index: 100; background: rgba(8, 5, 3, .82); backdrop-filter: blur(3px);
+  display: grid; place-items: center; padding: 24px;
+}
+.dk-box {
+  width: min(1500px, 100%); max-height: 100%; overflow-y: auto; padding: 14px 18px 20px;
+  background: linear-gradient(160deg, #33241a, #1f1610); border: 2px solid var(--gold); border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.8);
+}
+.dk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; position: sticky; top: -14px; padding: 6px 0; background: #2d2017; z-index: 1; }
+.dk-head img { width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; background: #000; }
+.dk-head .nm { flex: 1; font-family: "Pirata", serif; font-size: 32px; color: var(--gold-hi); line-height: 1; }
+.dk-head .nm small { display: block; font-family: "Markazi", serif; font-size: 18px; color: var(--text); }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+.dk-item { position: relative; }
+.dk-item .pcard { zoom: .75; max-width: none; }
+.dk-item.used .pcard { filter: grayscale(.7) brightness(.6); }
+.dk-item.cur .pcard { box-shadow: 0 0 0 4px var(--gold-hi), 0 0 22px rgba(255, 200, 100, .6); }
+.dk-tag {
+  position: absolute; top: -8px; right: 8px; z-index: 2; padding: 0 10px; border-radius: 999px;
+  font-family: "Germania", serif; font-size: 15px; background: #3a2a1d; border: 1px solid var(--edge); color: var(--text);
+}
+.dk-tag.cur { background: var(--gold-hi); color: #2a1a05; border-color: var(--gold-hi); }
+.dk-tag.used { color: var(--muted); }
+
+/* ---------- kolejność: potwory wyraźnie czerwone ---------- */
+.tile.mtile {
+  background: linear-gradient(90deg, #7a1f17, #4a140f 60%, #3a110d);
+  border-color: #9c3326;
+}
+.tile.mtile .ini { color: #ffd9c2; }
+.tile.mtile img { box-shadow: 0 0 0 2px #c0453a; }
+.tile.mtile.next { border-color: #ff9a7a; box-shadow: 0 0 14px rgba(255, 90, 60, .6); }
+aside { overflow-y: auto; }
+#order { min-height: 170px; }
