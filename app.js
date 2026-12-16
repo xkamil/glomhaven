@@ -17,15 +17,42 @@ function fresh() {
   return {
     scen: null, level: 1, round: 1, phase: 'ini',
     elements: Object.fromEntries(ELEMENTS.map(e => [e, 0])),
-    players: Object.keys(CHARACTERS), ini: {}, rest: {},
+    players: Object.keys(CHARACTERS), ini: {}, rest: {}, mini: {},
     groups: [], decks: {}, order: [],
     am: newAm(),
   };
 }
-function load() { try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && s.am ? s : null; } catch (e) { return null; } }
+function load() { try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.am) { s.mini = s.mini || {}; return s; } return null; } catch (e) { return null; } }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* storage niedostępny */ } }
 function snapshot() { undoStack.push(JSON.stringify(S)); if (undoStack.length > 100) undoStack.shift(); }
 function undo() { if (!undoStack.length) return; S = JSON.parse(undoStack.pop()); save(); render(); }
+
+/* ---------------- UI state (per device, not undoable): view + setup drawer ---------------- */
+const UI_KEY = 'jotl-tracker-ui';
+const VIEWS = {
+  full: { hash: 'pelny', label: 'Pełny', short: 'Pełny' },
+  ini: { hash: 'inicjatywa', label: 'Inicjatywa', short: 'Inic.' },
+  inie: { hash: 'zywioly', label: 'Inicjatywa + żywioły', short: '+Żyw.' },
+};
+let UI = loadUI();
+function loadUI() {
+  const def = { view: 'full', setup: true };
+  try { return Object.assign(def, JSON.parse(localStorage.getItem(UI_KEY)) || {}); } catch (e) { return def; }
+}
+function saveUI() { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch (e) { /* storage niedostępny */ } }
+const viewFromHash = () => Object.keys(VIEWS).find(k => VIEWS[k].hash === location.hash.slice(1));
+function setView(v) {
+  UI.view = v; saveUI();
+  if (location.hash.slice(1) !== VIEWS[v].hash) history.replaceState(null, '', '#' + VIEWS[v].hash);
+  render();
+}
+window.addEventListener('hashchange', () => { const v = viewFromHash(); if (v && v !== UI.view) { UI.view = v; saveUI(); render(); } });
+{ const hv = viewFromHash(); if (hv) UI.view = hv; else if (!VIEWS[UI.view]) UI.view = 'full'; }
+function toggleSetup() { UI.setup = !UI.setup; saveUI(); render(); }
+const setupOpen = () => !S.scen || UI.setup;
+/* widoki kompaktowe = karty potworów dobierane z fizycznej talii: inicjatywę potworów wpisuje się ręcznie */
+const manualMon = () => UI.view !== 'full';
+const validIni = v => Number(v) >= 1 && Number(v) <= 99;
 
 /* every state change goes through act(): undo snapshot, save, re-render */
 const A = {};
@@ -96,7 +123,12 @@ function toggleGroup(name) {
   const g = S.groups.find(x => x.name === name);
   g.active = !g.active;
   if (S.phase !== 'play') return;
-  if (g.active) { drawAbility(deckOf(name)); insertTile({ k: 'm', id: name, ini: curCard(name).i, done: false }); }
+  if (g.active && manualMon()) {
+    const v = prompt(`Inicjatywa: ${MONSTERS[name].pl} (1–99)`, S.mini[name] || '');
+    if (!validIni(v)) { g.active = false; return; }
+    S.mini[name] = String(Number(v));
+    insertTile({ k: 'm', id: name, ini: Number(v), done: false, man: true });
+  } else if (g.active) { drawAbility(deckOf(name)); insertTile({ k: 'm', id: name, ini: curCard(name).i, done: false }); }
   else S.order = S.order.filter(t => !(t.k === 'm' && t.id === name));
 }
 act('addGroup', name => {
@@ -111,19 +143,25 @@ act('togglePlayer', id => {
   S.order = S.order.filter(t => t.k !== 'p' || S.players.includes(t.id));
 });
 const playerIni = id => (S.rest[id] ? 99 : Number(S.ini[id]) || 0);
-const allIniReady = () => S.players.length > 0 && S.players.every(id => S.rest[id] || (Number(S.ini[id]) >= 1 && Number(S.ini[id]) <= 99));
+const allIniReady = () => S.players.length > 0 && S.players.every(id => S.rest[id] || validIni(S.ini[id]))
+  && (!manualMon() || activeGroups().every(g => validIni(S.mini[g.name])));
 const allDone = () => S.order.length > 0 && S.order.every(t => t.done);
 
 function setIni(id, v) { S.ini[id] = v.replace(/\D/g, '').slice(0, 2); save(); renderHeader(); }
+function setMIni(name, v) { S.mini[name] = v.replace(/\D/g, '').slice(0, 2); save(); renderHeader(); }
 act('toggleRest', id => { S.rest[id] = !S.rest[id]; });
 
 act('reveal', () => {
   if (S.phase !== 'ini' || !allIniReady()) return;
-  activeGroups().forEach(g => drawAbility(deckOf(g.name)));
+  const man = manualMon();
+  if (!man) activeGroups().forEach(g => drawAbility(deckOf(g.name)));
   const tiles = S.players.map((id, i) => ({ k: 'p', id, ini: playerIni(id), done: false, tie: i }));
-  activeGroups().forEach((g, i) => tiles.push({ k: 'm', id: g.name, ini: curCard(g.name).i, done: false, tie: 100 + i }));
+  activeGroups().forEach((g, i) => tiles.push(man
+    ? { k: 'm', id: g.name, ini: Number(S.mini[g.name]), done: false, tie: 100 + i, man: true }
+    : { k: 'm', id: g.name, ini: curCard(g.name).i, done: false, tie: 100 + i }));
   tiles.sort((a, b) => a.ini - b.ini || a.tie - b.tie);   // remis: gracze przed potworami
   S.order = tiles; S.phase = 'play';
+  if (S.round === 1 && UI.setup) { UI.setup = false; saveUI(); }   // scenariusz ruszył: chowamy ustawienia
 });
 act('tile', i => { S.order[i].done = !S.order[i].done; });
 act('newRound', () => {
@@ -135,12 +173,10 @@ act('newRound', () => {
     st.cur = null;
     if (st.shuffle) { st.draw = shuffle(MONSTER_DECKS[deck].map((_, i) => i)); st.shuffle = false; }
   });
-  S.ini = {}; S.rest = {}; S.order = [];
+  S.ini = {}; S.rest = {}; S.mini = {}; S.order = [];
   S.round++; S.phase = 'ini';
 });
 act('element', e => { S.elements[e] = S.elements[e] === 0 ? 2 : S.elements[e] - 1; });
-/* klik w pole planszy: ustawia ten poziom; klik w pole, na którym żywioł już stoi, przesuwa go o jedno niżej */
-act('elementSet', (e, v) => { S.elements[e] = S.elements[e] === v ? Math.max(0, v - 1) : v; });
 act('level', v => { S.level = Number(v); });
 act('scenario', id => {
   const keep = { level: S.level, players: S.players };
@@ -148,6 +184,7 @@ act('scenario', id => {
   const sd = SCENARIOS.find(s => s.id === id);
   if (!sd) return;
   S.scen = id;
+  UI.setup = true; saveUI();
   const firstRoom = new Set(sd.rooms.filter(r => r.init).flatMap(r => r.m.map(m => m.name)));
   S.groups = sd.monsters.filter(m => MONSTERS[m]).map(name => ({ name, active: firstRoom.has(name) }));
 });
@@ -267,74 +304,113 @@ function polishCard(card, name, types) {
 const cardBack = () => `<div class="pcard back"><div class="pc-body">Karta zostanie odkryta</div></div>`;
 
 /* ---------------- render ---------------- */
-function render() { renderHeader(); renderSetup(); renderOrder(); renderElements(); renderAm(); renderMons(); }
-
-function renderHeader() {
-  const btn = S.phase === 'ini'
-    ? `<button class="btn big primary" onclick="A.reveal()" ${allIniReady() && S.scen ? '' : 'disabled'} title="Losuje karty zdolności aktywnych potworów i ustala kolejność">Odkryj karty</button>`
-    : `<button class="btn big primary" onclick="A.newRound()" ${allDone() ? '' : 'disabled'} title="Aktywny, gdy wszystkie kafle kolejności są odkliknięte">Nowa runda</button>`;
-  $('header').innerHTML = `
-    <img class="logo" src="assets/logo.png" alt="Jaws of the Lion">
-    <label class="field"><span class="k">Scenariusz</span>
-      <select onchange="if(!S.scen||confirm('Zmienić scenariusz? Runda i karty zostaną zresetowane.'))A.scenario(this.value);else render()">
-        <option value="">— wybierz —</option>
-        ${SCENARIOS.map(s => `<option value="${s.id}" ${s.id === S.scen ? 'selected' : ''}>#${s.id} ${esc(s.name)}</option>`).join('')}
-      </select></label>
-    <label class="field"><span class="k">Poziom</span>
-      <select onchange="A.level(this.value)">${[0, 1, 2, 3, 4, 5, 6, 7].map(l => `<option ${l === S.level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <div class="round"><div class="field"><span class="k">Runda</span></div><div class="v">${S.scen ? S.round : '–'}</div></div>
-    <div class="spacer"></div>
-    ${S.scen ? btn : ''}`;
+function render() {
+  const compact = UI.view !== 'full';
+  document.body.className = `v-${UI.view}${compact ? ' compact' : ''}`;
+  renderHeader(); renderSetup(); renderOrder(); renderElements();
+  if (!compact) { renderAm(); renderMons(); }
 }
 
+function primaryBtn() {
+  if (!S.scen) return '';
+  return S.phase === 'ini'
+    ? `<button class="btn big primary" onclick="A.reveal()" ${allIniReady() ? '' : 'disabled'} title="${manualMon() ? 'Ustala kolejność wg wpisanych inicjatyw' : 'Losuje karty zdolności aktywnych potworów i ustala kolejność'}">${manualMon() ? 'Ustal kolejność' : 'Odkryj karty'}</button>`
+    : `<button class="btn big primary" onclick="A.newRound()" ${allDone() ? '' : 'disabled'} title="Aktywny, gdy wszystkie kafle kolejności są odkliknięte">Nowa runda</button>`;
+}
+
+function renderHeader() {
+  const sd = S.scen && SCENARIOS.find(s => s.id === S.scen);
+  $('header').innerHTML = `
+    <img class="logo" src="assets/logo.png" alt="Jaws of the Lion">
+    ${sd ? `<div class="scen-name"><span class="k">Scenariusz #${esc(sd.id)} · poziom ${S.level}</span><span class="v">${esc(sd.name)}</span></div>` : ''}
+    <div class="round"><span class="k">Runda</span><span class="v">${S.scen ? S.round : '–'}</span></div>
+    <nav class="views" aria-label="Widok">${Object.entries(VIEWS).map(([k, v]) =>
+      `<button class="${k === UI.view ? 'on' : ''}" onclick="setView('${k}')" title="Widok: ${v.label}"><span class="lg">${v.label}</span><span class="sh">${v.short}</span></button>`).join('')}</nav>
+    <button class="btn icon ${setupOpen() ? 'on' : ''}" onclick="toggleSetup()" ${S.scen ? '' : 'disabled'} title="Ustawienia scenariusza">⚙<span class="lg"> Ustawienia</span></button>
+    <button class="btn icon" onclick="undo()" ${undoStack.length ? '' : 'disabled'} title="Cofnij (Ctrl+Z)">↶<span class="lg"> Cofnij</span></button>
+    <div class="spacer"></div>
+    <div class="hdr-action">${primaryBtn()}</div>`;
+  $('actionbar').innerHTML = primaryBtn();
+}
+
+/* ustawienia: scenariusz/poziom/gracze ustawia się raz — po starcie scenariusza są schowane pod ⚙;
+   potwory zmieniają się przy otwieraniu pokoi, więc w pełnym widoku zostają zawsze na wierzchu */
 function renderSetup() {
-  if (!S.scen) { $('setup').innerHTML = ''; return; }
-  const others = Object.keys(MONSTERS).filter(n => !MONSTERS[n].hidden && !S.groups.some(g => g.name === n));
-  $('setup').innerHTML = `
+  const open = setupOpen();
+  const once = `
+    <div class="grp">
+      <label class="field"><span class="k">Scenariusz</span>
+        <select onchange="if(!S.scen||confirm('Zmienić scenariusz? Runda i karty zostaną zresetowane.'))A.scenario(this.value);else render()">
+          <option value="">— wybierz —</option>
+          ${SCENARIOS.map(s => `<option value="${s.id}" ${s.id === S.scen ? 'selected' : ''}>#${s.id} ${esc(s.name)}</option>`).join('')}
+        </select></label>
+      <label class="field"><span class="k">Poziom</span>
+        <select onchange="A.level(this.value)">${[0, 1, 2, 3, 4, 5, 6, 7].map(l => `<option ${l === S.level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
     <div class="grp"><span class="lbl">Gracze</span>${Object.entries(CHARACTERS).map(([id, c]) =>
-      `<span class="tog ${S.players.includes(id) ? 'on' : ''}" onclick="A.togglePlayer('${id}')"><img src="assets/char/${id}.png" alt="">${c.pl}</span>`).join('')}</div>
-    <div class="grp"><span class="lbl">Potwory</span>${S.groups.map(g =>
+      `<span class="tog ${S.players.includes(id) ? 'on' : ''}" onclick="A.togglePlayer('${id}')"><img src="assets/char/${id}.png" alt="">${c.pl}</span>`).join('')}</div>`;
+  let mons = '';
+  if (S.scen) {
+    const others = Object.keys(MONSTERS).filter(n => !MONSTERS[n].hidden && !S.groups.some(g => g.name === n));
+    mons = `<div class="grp"><span class="lbl">Potwory</span>${S.groups.map(g =>
       `<span class="tog ${g.active ? 'on' : ''}" onclick="A.toggleGroup('${g.name}')" title="${g.active ? 'Aktywny: kliknij, aby wyłączyć' : 'Nieaktywny: kliknij, aby włączyć'}"><img src="assets/mon/${MONSTERS[g.name].img}.png" alt="">${MONSTERS[g.name].pl}</span>`).join('')}
       <select onchange="A.addGroup(this.value)"><option value="">+ inny potwór</option>${others.map(n => `<option value="${n}">${MONSTERS[n].pl}</option>`).join('')}</select>
     </div>`;
+  }
+  const close = S.scen ? `<button class="btn close" onclick="toggleSetup()">Zwiń ustawienia ▲</button>` : '';
+  $('setup').innerHTML = open ? once + mons + close : UI.view === 'full' ? mons : '';
+  $('setup').classList.toggle('open', open);
 }
 
 function renderOrder() {
   const el = $('order');
-  if (!S.scen) { el.innerHTML = '<div class="hint">Wybierz scenariusz.</div>'; return; }
+  const compact = UI.view !== 'full';
+  const tiles = list => `<div class="tiles" style="--n:${list.length};--n2:${Math.ceil(list.length / 2)}">${list.join('')}</div>`;
+  if (!S.scen) { el.innerHTML = '<div class="hint">Wybierz scenariusz w ustawieniach.</div>'; return; }
   if (S.phase === 'ini') {
-    el.innerHTML = `<div class="hint">Wpiszcie inicjatywy, potem <b>Odkryj karty</b> (albo Enter).</div>` +
+    el.innerHTML = `<div class="hint">Wpiszcie inicjatywy${compact ? ' graczy i potworów' : ''}, potem <b>${compact ? 'Ustal kolejność' : 'Odkryj karty (albo Enter)'}</b>.</div>` + tiles(
       S.players.map(id => `<div class="tile input">
         <img src="assets/char/${id}.png" alt="">
         <span class="nm">${CHARACTERS[id].pl}<label><input type="checkbox" ${S.rest[id] ? 'checked' : ''} onchange="A.toggleRest('${id}')"> długi odpoczynek</label></span>
-        <input type="number" min="1" max="99" data-p="${id}" value="${S.rest[id] ? 99 : esc(S.ini[id] || '')}" ${S.rest[id] ? 'disabled' : ''}
+        <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="99" data-p="${id}" value="${S.rest[id] ? 99 : esc(S.ini[id] || '')}" ${S.rest[id] ? 'disabled' : ''}
           oninput="setIni('${id}', this.value)" onkeydown="if(event.key==='Enter')iniEnter(this)">
-      </div>`).join('') +
-      activeGroups().map(g => `<div class="tile mtile input"><span class="ini">?</span><img src="assets/mon/${MONSTERS[g.name].img}.png" alt=""><span class="nm">${MONSTERS[g.name].pl}</span></div>`).join('');
+      </div>`).concat(
+      activeGroups().map(g => manualMon()
+        ? `<div class="tile mtile input">
+            <img src="assets/mon/${MONSTERS[g.name].img}.png" alt=""><span class="nm">${MONSTERS[g.name].pl}</span>
+            <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="99" data-m="${g.name}" value="${esc(S.mini[g.name] || '')}"
+              oninput="setMIni('${g.name}', this.value)" onkeydown="if(event.key==='Enter')iniEnter(this)">
+          </div>`
+        : `<div class="tile mtile input"><span class="ini">?</span><img src="assets/mon/${MONSTERS[g.name].img}.png" alt=""><span class="nm">${MONSTERS[g.name].pl}</span></div>`)));
     return;
   }
   const next = S.order.findIndex(t => !t.done);
-  el.innerHTML = S.order.map((t, i) => {
+  el.innerHTML = tiles(S.order.map((t, i) => {
     const cls = ['tile', t.k === 'm' ? 'mtile' : '', t.done ? 'done' : '', i === next ? 'next' : ''].join(' ');
     if (t.k === 'p') return `<div class="${cls}" onclick="A.tile(${i})"><span class="ini">${t.ini}</span><img src="assets/char/${t.id}.png" alt=""><span class="nm">${CHARACTERS[t.id].pl}${t.ini === 99 && S.rest[t.id] ? '<small>długi odpoczynek</small>' : ''}</span></div>`;
-    const card = curCard(t.id);
+    const card = t.man ? null : curCard(t.id);
     return `<div class="${cls}" onclick="A.tile(${i})"><span class="ini">${t.ini}</span><img src="assets/mon/${MONSTERS[t.id].img}.png" alt=""><span class="nm">${MONSTERS[t.id].pl}<small>${card ? esc(CARD_PL[card.n] || card.n) : ''}</small></span></div>`;
-  }).join('') + (allDone() ? '<div class="hint">Wszyscy zagrali. Kliknij <b>Nowa runda</b>.</div>' : '');
+  })) + (allDone() ? '<div class="hint">Wszyscy zagrali. Kliknij <b>Nowa runda</b>.</div>' : '');
 }
-/* plansza żywiołów: wiersz na żywioł, kolumny silny / słabnący / nieaktywny */
-const EL_LVL = [[2, 'Silny'], [1, 'Słabnący'], [0, 'Nieaktywny']];
+const EL_STATE_PL = ['nieaktywny', 'słabnący', 'silny'];
+/* ikona żywiołu; słabnący = ikona „wypalona” do połowy (górna połowa szara) */
+const elIcon = (e, v) => `<span class="elic">${v === 1
+  ? `<img class="gray" src="assets/el/${e}.svg" alt=""><img class="top" src="assets/el/${e}.svg" alt="${EL_PL[e]}">`
+  : `<img src="assets/el/${e}.svg" alt="${EL_PL[e]}">`}</span>`;
+/* żywioły: duże przyciski, dotknięcie przełącza nieaktywny → silny → słabnący → nieaktywny.
+   Widok pełny: rząd nad modyfikatorami potworów; widok inicjatywa + żywioły: przy kolejności. */
 function renderElements() {
-  const el = $('elboard');
-  if (!S.scen) { el.innerHTML = ''; return; }
-  el.innerHTML = `<h2>Żywioły</h2>
-    <div class="elb">
-      <div></div>${EL_LVL.map(([v, lbl]) => `<div class="elb-lbl r${v}">${lbl}</div>`).join('')}
-      ${ELEMENTS.map(e => `<div class="elb-name">${EL_PL[e]}</div>` +
-        EL_LVL.map(([v, lbl]) => `<div class="elb-cell r${v} ${S.elements[e] === v ? 'on' : ''}" onclick="A.elementSet('${e}', ${v})" title="${EL_PL[e]}: ${lbl.toLowerCase()}">${S.elements[e] === v ? `<img src="assets/el/${e}.svg" alt="${EL_PL[e]}">` : ''}</div>`).join('')).join('')}
-    </div>`;
+  const host = UI.view === 'full' ? 'elfull' : UI.view === 'inie' ? 'elboard' : null;
+  ['elfull', 'elboard'].forEach(id => { if (id !== host || !S.scen) $(id).innerHTML = ''; });
+  if (!host || !S.scen) return;
+  $(host).innerHTML = `<div class="elchips">${ELEMENTS.map(e => {
+    const v = S.elements[e];
+    return `<button class="elchip el-${e} s${v}" onclick="A.element('${e}')" title="${EL_PL[e]}: ${EL_STATE_PL[v]}">
+      ${elIcon(e, v)}<span class="nm">${EL_PL[e]}</span></button>`;
+  }).join('')}</div>`;
 }
 function iniEnter(input) {
-  setIni(input.dataset.p, input.value);
+  if (input.dataset.m) setMIni(input.dataset.m, input.value); else setIni(input.dataset.p, input.value);
   if (allIniReady()) { A.reveal(); return; }
   const inputs = [...document.querySelectorAll('#order input[type=number]:not(:disabled)')];
   const nxt = inputs[inputs.indexOf(input) + 1]; if (nxt) nxt.focus();
@@ -351,7 +427,7 @@ function renderAm() {
     ? last.map((v, i) => `<img class="flash" src="${amImg(v)}" alt="${v}">${i === 0 && last.length === 2 ? '<span class="vs">/</span>' : ''}`).join('')
     : `<img class="dim" src="${amImg('back')}" alt="">`;
   $('amdeck').innerHTML = `
-    <h3>Modyfikatory<br>potworów</h3>
+    <h3>Modyfikatory <br>potworów</h3>
     <div class="am-btns">
       <div class="row"><button class="btn big" onclick="A.amDraw(1)" title="Klawisz M">Dobierz</button></div>
       <div class="row"><button class="btn" onclick="A.amDraw(2)" title="Przewaga / utrudnienie">Dobierz 2</button></div>
@@ -369,7 +445,7 @@ function renderAm() {
 function renderMons() {
   const el = $('mons');
   if (!S.scen) {
-    el.innerHTML = `<div class="empty"><div class="title">Gloomhaven: Szczęki Lwa</div><p>Wybierz scenariusz u góry, aby zacząć.</p>
+    el.innerHTML = `<div class="empty"><div class="title">Gloomhaven: Szczęki Lwa</div><p>Wybierz scenariusz w ustawieniach u góry, aby zacząć.</p>
       <p style="font-size:16px">Skróty: <b>M</b> dobierz modyfikator · <b>Enter</b> w polu inicjatywy · <b>Ctrl+Z</b> cofnij</p></div>`;
     return;
   }
@@ -429,7 +505,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.getElementById('deckmodal')) { closeDeck(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.matches('input')) { e.preventDefault(); undo(); return; }
   if (e.target.matches('input, select')) return;
-  if (e.key.toLowerCase() === 'm' && S.scen) A.amDraw(1);
+  if (e.key.toLowerCase() === 'm' && S.scen && UI.view === 'full') A.amDraw(1);
 });
 
 render();

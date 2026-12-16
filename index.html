@@ -2,21 +2,27 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#22180f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Szczęki Lwa – Tracker</title>
   <link rel="icon" href="assets/el/fire.svg">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="v-full">
 <header id="header"></header>
 <div id="setup"></div>
 <main>
   <aside><h2>Kolejność</h2><div id="order"></div><div id="elboard"></div></aside>
   <section id="board">
+    <div id="elfull"></div>
     <div id="amdeck"></div>
     <div id="mons"></div>
   </section>
 </main>
+<footer id="actionbar"></footer>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
