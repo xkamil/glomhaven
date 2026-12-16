@@ -274,8 +274,13 @@ table.stats td.k img { width: 22px; height: 22px; }
 /* ---------- żywioły ---------- */
 #elboard:empty, #elfull:empty { display: none; }
 #elfull { margin-bottom: 14px; }
-#elfull .elchip .elic { width: min(70%, 72px); }
-#elfull .elchip .nm { display: block; font-size: 18px; color: var(--text); margin-top: 2px; }
+/* widok pełny: przyciski ~30% mniejsze niż w widoku telefonu (ok. 106 × 80 px) */
+#elfull .elchips { grid-template-columns: repeat(6, minmax(0, 106px)); gap: 8px; }
+#elfull .elchip { padding: 4px 2px; border-radius: 10px; }
+#elfull .elchip .elic { width: min(70%, 50px); }
+#elfull .elchip .nm { display: block; font-size: 15px; color: var(--text); margin-top: 1px; line-height: 1.1; }
+#elfull .elchip.s1::before { border-radius: 10px 10px 0 0; }
+#elfull .elchip.s1::after { border-radius: 0 0 10px 10px; }
 #elfull .elchip.s0 .nm { color: var(--muted); }
 #elfull .elchip.s1 .nm, #elfull .elchip.s2 .nm { color: #fff; }
 
@@ -551,3 +556,56 @@ body.v-inie #elboard { flex: none; border: 0; padding: 0; margin: 0; }
 
 /* ikona mroku jest czarno-biała: wygaszoną połowę mocniej przyciemniamy, żeby było widać różnicę */
 .el-dark .elic img.gray { opacity: .3; }
+
+/* =====================================================================
+   PANEL POTWORA – wersja zwarta
+   lewa kolumna: nazwa + pozioma tabela statystyk + efekty; prawa: karta zdolności
+   ===================================================================== */
+.mon {
+  grid-template-columns: minmax(300px, 380px) 1fr; grid-template-rows: auto 1fr;
+  gap: 6px 14px; padding: 8px 12px; transition: opacity .2s;
+}
+.mon-head { grid-column: 1; grid-row: 1; gap: 8px; }
+.mon-info { grid-column: 1; grid-row: 2; min-width: 0; }
+.mon .card-col { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+.mon-head img { width: 44px; height: 44px; }
+.mon-head .nm { font-size: 24px; }
+.mon-head .nm small { font-size: 15px; }
+.mon.acted { opacity: .3; }
+
+table.stats.h { border-collapse: separate; border-spacing: 0 3px; width: 100%; }
+table.stats.h th { font-size: 15px; color: var(--text); padding: 0 0 2px; line-height: 1.1; }
+table.stats.h th img { display: block; width: 24px; height: 24px; margin: 0 auto 1px; filter: invert(.8) sepia(.4); }
+table.stats.h td { font-size: 30px; line-height: 1.05; padding: 1px 11px; width: auto; text-align: center; }
+table.stats.h td.k { text-align: left; padding-left: 6px; padding-right: 11px; width: 1%; white-space: nowrap; border-radius: 8px 0 0 8px; }
+table.stats.h td:last-child { border-radius: 0 8px 8px 0; }
+table.stats.h tr.n td { background: rgba(244, 240, 230, .07); color: var(--normal); }
+table.stats.h tr.n td.k { border-left: 3px solid rgba(244, 240, 230, .55); }
+table.stats.h tr.e td { background: rgba(232, 196, 67, .14); color: var(--elite); text-shadow: 0 0 10px rgba(232, 196, 67, .35); }
+table.stats.h tr.e td.k { border-left: 3px solid var(--elite); text-shadow: none; }
+.mon table.stats.h th.mods { vertical-align: bottom; text-align: left; padding-left: 11px; }
+.mon table.stats.h td.mods { font-family: "Markazi", serif; font-size: 16px; line-height: 1.15; text-align: left; text-shadow: none; width: 45%; padding: 2px 11px; }
+.mon table.stats.h td.mods img { width: 23px; height: 23px; display: inline-block; vertical-align: -5px; margin-right: 3px; }
+.mon table.stats.h td.mods .mod { display: inline-flex; align-items: center; margin-right: 8px; font-family: "Pirata", serif; font-size: 22px; white-space: nowrap; }
+.mon table.stats.h td.mods .mod img { margin-right: 2px; }
+.mon table.stats.h td.mods .mod-txt img { width: 15px; height: 15px; vertical-align: -2px; }
+.mon table.stats.h td.mods img.ic { filter: invert(.8) sepia(.4); }
+.mon table.stats.h td.mods .none { color: var(--muted); }
+.mon .fx { font-size: 17px; line-height: 1.3; margin-top: 4px; }
+.mon .fx img { width: 17px; height: 17px; }
+
+/* karta zdolności bez sztywnej minimalnej wysokości, niższy pasek nagłówka */
+.mon .pcard { min-height: 0; }
+.mon .pcard.back { min-height: 150px; }
+.mon .pc-top { height: 46px; }
+.mon .pc-ini { width: 58px; font-size: 38px; }
+.mon .pc-name { font-size: 26px; }
+.mon .pc-sh { font-size: 22px; }
+.mon .pc-body { padding: 8px 14px 10px; }
+
+/* wąska kolumna: wszystko jedno pod drugim */
+@container (max-width: 600px) {
+  .mon { grid-template-columns: 1fr; grid-template-rows: none; }
+  .mon-head, .mon-info, .mon .card-col { grid-column: 1; grid-row: auto; }
+  .mon .card-col { align-items: center; }
+}

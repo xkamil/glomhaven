@@ -333,8 +333,7 @@ function renderHeader() {
   $('actionbar').innerHTML = primaryBtn();
 }
 
-/* ustawienia: scenariusz/poziom/gracze ustawia się raz — po starcie scenariusza są schowane pod ⚙;
-   potwory zmieniają się przy otwieraniu pokoi, więc w pełnym widoku zostają zawsze na wierzchu */
+/* ustawienia: scenariusz/poziom/gracze/potwory — po starcie scenariusza schowane pod ⚙ we wszystkich widokach */
 function renderSetup() {
   const open = setupOpen();
   const once = `
@@ -358,7 +357,7 @@ function renderSetup() {
     </div>`;
   }
   const close = S.scen ? `<button class="btn close" onclick="toggleSetup()">Zwiń ustawienia ▲</button>` : '';
-  $('setup').innerHTML = open ? once + mons + close : UI.view === 'full' ? mons : '';
+  $('setup').innerHTML = open ? once + mons + close : '';
   $('setup').classList.toggle('open', open);
 }
 
@@ -450,7 +449,7 @@ function renderMons() {
     return;
   }
   const groups = activeGroups();
-  if (!groups.length) { el.innerHTML = '<div class="empty">Brak aktywnych potworów. Włącz je na pasku „Potwory”.</div>'; return; }
+  if (!groups.length) { el.innerHTML = '<div class="empty">Brak aktywnych potworów. Włącz je w ustawieniach (⚙), w sekcji „Potwory”.</div>'; return; }
   el.innerHTML = groups.map(g => monHtml(g.name)).join('');
 }
 
@@ -458,22 +457,34 @@ function monHtml(name) {
   const m = MONSTERS[name];
   const types = m.boss ? ['boss'] : ['normal', 'elite'];
   const card = curCard(name);
-  const row = (label, icon, key) => `<tr><td class="k"><span class="sk"><img src="assets/act/${icon}.svg" alt="">${label}</span></td>${types.map(t => `<td class="${t === 'elite' ? 'e' : 'n'}">${esc(evalF(stat(name, t)[key]))}</td>`).join('')}</tr>`;
-  const fx = types.map(t => {
-    const txt = actsText(stat(name, t).act, [t], name);
-    return txt ? `<div class="fx-row ${t === 'elite' ? 'e' : 'n'}"><span class="badge ${t === 'elite' ? 'e' : 'n'}">${m.boss ? 'Boss' : t === 'elite' ? 'Elita' : 'Zwykły'}</span> ${txt}</div>` : '';
-  }).join('');
+  const tlabel = t => (m.boss ? 'Boss' : t === 'elite' ? 'Elita' : 'Zwykły');
+  const tcls = t => (t === 'elite' ? 'e' : 'n');
+  /* pozioma tabela: wiersz na typ (zwykły / elita), kolumny PŻ / Ruch / Atak / Cechy (stałe modyfikatory: Tarcza, Rana…) */
+  const cols = [['PŻ', 'heal', 'hp'], ['Ruch', 'move', 'mv'], ['Atak', 'attack', 'atk']];
+  const mods = t => (stat(name, t).act || [])
+    .map(a => {
+      /* cecha z ikoną: sama ikona (+ wartość, np. Tarcza 1 → ikona +1); nazwa tylko w podpowiedzi */
+      if (a.type === 'condition') return `<span class="mod" title="${COND_PL[a.value] || a.value}"><img src="assets/cond/${a.value}.svg" alt="${COND_PL[a.value] || a.value}"></span>`;
+      if (ICON[a.type] && !a.sub) {
+        const v = a.value != null ? evalF(a.value) : '';
+        return `<span class="mod" title="${LABEL[a.type] || a.type} ${v}">${ico(ICON[a.type])}${v !== '' ? `+${v}` : ''}</span>`;
+      }
+      const txt = actText(a, [t], name);
+      return txt ? `<div class="mod-txt">${txt}</div>` : '';
+    })
+    .join('') || '<span class="none">—</span>';
+  const table = `<table class="stats h">
+    <tr><th></th>${cols.map(([l, ic]) => `<th><img src="assets/act/${ic}.svg" alt="">${l}</th>`).join('')}<th class="mods">Cechy</th></tr>
+    ${types.map(t => `<tr class="${tcls(t)}"><td class="k"><span class="badge ${tcls(t)}">${tlabel(t)}</span></td>${cols.map(([, , key]) => `<td>${esc(evalF(stat(name, t)[key]))}</td>`).join('')}<td class="mods">${mods(t)}</td></tr>`).join('')}
+  </table>`;
   const immune = m.immune.length ? `<div><b>Odporny:</b> ${m.immune.map(c => COND_PL[c] || c).join(', ')}</div>` : '';
   const cardHtml = card ? polishCard(card, name, types) : cardBack();
-  return `<div class="mon ${m.boss ? 'boss' : ''}">
+  /* potwór, który już zagrał w tej rundzie (odkliknięty w kolejności), jest przygaszony */
+  const acted = S.phase === 'play' && S.order.some(t => t.k === 'm' && t.id === name && t.done);
+  return `<div class="mon ${m.boss ? 'boss' : ''} ${acted ? 'acted' : ''}">
     <div class="mon-head"><img src="assets/mon/${m.img}.png" alt="">
-      <div class="nm">${m.pl}<small>poziom ${S.level}${card?.s ? ' · ⟳ tasowanie w nowej rundzie' : ''}</small></div>
-      <div class="ini">${card ? card.i : ''}</div></div>
-    <div>
-      <table class="stats"><tr><th></th>${types.map(t => `<th><span class="badge ${t === 'elite' ? 'e' : 'n'}">${m.boss ? 'Boss' : t === 'elite' ? 'Elita' : 'Zwykły'}</span></th>`).join('')}</tr>
-        ${row('PŻ', 'heal', 'hp')}${row('Ruch', 'move', 'mv')}${row('Atak', 'attack', 'atk')}</table>
-      <div class="fx">${fx}${immune}</div>
-    </div>
+      <div class="nm">${m.pl}<small>poziom ${S.level}${card?.s ? ' · ⟳ tasowanie w nowej rundzie' : ''}</small></div></div>
+    <div class="mon-info">${table}${immune ? `<div class="fx">${immune}</div>` : ''}</div>
     <div class="card-col" onclick="openDeck('${name}')" title="Pokaż wszystkie karty z talii">${cardHtml}</div>
   </div>`;
 }
