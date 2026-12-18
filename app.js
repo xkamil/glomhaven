@@ -175,7 +175,17 @@ act('newRound', () => {
   });
   S.ini = {}; S.rest = {}; S.mini = {}; S.order = [];
   S.round++; S.phase = 'ini';
+  markRoundStart();
 });
+/* reset rundy: stan z początku bieżącej rundy (żywioły, talie, inicjatywy, kolejność);
+   ustawienia scenariusza (poziom, gracze, potwory) zostają bez zmian */
+const ROUND_KEYS = ['round', 'phase', 'elements', 'ini', 'rest', 'mini', 'order', 'decks', 'am'];
+function markRoundStart() { S.roundStart = JSON.stringify(Object.fromEntries(ROUND_KEYS.map(k => [k, S[k]]))); }
+function resetRound() {
+  if (!S.roundStart || !confirm(`Zresetować całą rundę ${S.round}? Inicjatywy, odkryte karty, modyfikatory i żywioły wrócą do stanu z początku rundy.`)) return;
+  A.resetRound();
+}
+act('resetRound', () => { if (S.roundStart) Object.assign(S, JSON.parse(S.roundStart)); });
 act('element', e => { S.elements[e] = S.elements[e] === 0 ? 2 : S.elements[e] - 1; });
 act('level', v => { S.level = Number(v); });
 act('scenario', id => {
@@ -187,6 +197,7 @@ act('scenario', id => {
   UI.setup = true; saveUI();
   const firstRoom = new Set(sd.rooms.filter(r => r.init).flatMap(r => r.m.map(m => m.name)));
   S.groups = sd.monsters.filter(m => MONSTERS[m]).map(name => ({ name, active: firstRoom.has(name) }));
+  markRoundStart();
 });
 
 /* ---------------- text rendering (base effects, boss specials) ---------------- */
@@ -328,6 +339,7 @@ function renderHeader() {
       `<button class="${k === UI.view ? 'on' : ''}" onclick="setView('${k}')" title="Widok: ${v.label}"><span class="lg">${v.label}</span><span class="sh">${v.short}</span></button>`).join('')}</nav>
     <button class="btn icon ${setupOpen() ? 'on' : ''}" onclick="toggleSetup()" ${S.scen ? '' : 'disabled'} title="Ustawienia scenariusza">⚙<span class="lg"> Ustawienia</span></button>
     <button class="btn icon" onclick="undo()" ${undoStack.length ? '' : 'disabled'} title="Cofnij (Ctrl+Z)">↶<span class="lg"> Cofnij</span></button>
+    <button class="btn icon" onclick="resetRound()" ${S.scen && S.roundStart ? '' : 'disabled'} title="Resetuj całą bieżącą rundę">⟲<span class="lg"> Reset</span></button>
     <div class="spacer"></div>
     <div class="hdr-action">${primaryBtn()}</div>`;
   $('actionbar').innerHTML = primaryBtn();
@@ -420,25 +432,23 @@ function renderAm() {
   $('amdeck').style.display = '';
   const d = S.am, last = d.last || [];
   const nb = d.draw.filter(c => c === 'bless').length, nc = d.draw.filter(c => c === 'curse').length;
-  const rank = v => ({ null: -9, curse: -9, '-2': -2, '-1': -1, '0': 0, '+1': 1, '+2': 2, x2: 9, bless: 9 }[v]);
-  const better = last.length === 2 ? (rank(last[0]) >= rank(last[1]) ? 0 : 1) : -1;
   const shown = last.length
     ? last.map((v, i) => `<img class="flash" src="${amImg(v)}" alt="${v}">${i === 0 && last.length === 2 ? '<span class="vs">/</span>' : ''}`).join('')
     : `<img class="dim" src="${amImg('back')}" alt="">`;
+  const hand = `<svg class="hand" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 7a1.5 1.5 0 0 0-3 0v5h-1V3.5a1.5 1.5 0 0 0-3 0V11h-1V2.5a1.5 1.5 0 0 0-3 0V11H9V4.5a1.5 1.5 0 0 0-3 0v10.2l-2.1-2.3a1.6 1.6 0 0 0-2.4 2.1l4.6 5.6A6 6 0 0 0 10.7 22H15a6 6 0 0 0 6-6z"/></svg>`;
   $('amdeck').innerHTML = `
-    <h3>Modyfikatory <br>potworów</h3>
-    <div class="am-btns">
-      <div class="row"><button class="btn big" onclick="A.amDraw(1)" title="Klawisz M">Dobierz</button></div>
-      <div class="row"><button class="btn" onclick="A.amDraw(2)" title="Przewaga / utrudnienie">Dobierz 2</button></div>
+    <h3>Modyfikatory potworów</h3>
+    <div class="am-play">
+      <button class="am-dr" onclick="A.amDraw(1)" title="Dobierz 1 (klawisz M)"><span class="pill">${hand}1</span></button>
+      <div class="am-shown">${shown}</div>
+      <button class="am-dr" onclick="A.amDraw(2)" title="Dobierz 2 (przewaga / utrudnienie)"><span class="pill">${hand}2</span></button>
     </div>
-    <div class="am-shown">${shown}</div>
     <div class="am-btns">
-      <button class="btn" onclick="A.amAdd('bless')">+ Błogosławieństwo</button>
-      <button class="btn" onclick="A.amAdd('curse')">+ Klątwa</button>
+      <button class="btn" onclick="A.amAdd('bless')" title="Dodaj Błogosławieństwo (w talii: ${nb})">+ Błogosł. <b class="cnt">${nb}</b></button>
+      <button class="btn" onclick="A.amAdd('curse')" title="Dodaj Klątwę (w talii: ${nc})">+ Klątwa <b class="cnt">${nc}</b></button>
     </div>
-    <div class="am-info">W talii: <b>${d.draw.length}</b><br>Błog.: <b>${nb}</b> · Klątwy: <b>${nc}</b>
-      ${d.shuffle ? '<br><span class="warn">⟳ tasowanie w nowej rundzie</span>' : ''}
-      ${better >= 0 ? `<br>Przewaga: lepsza ${better === 0 ? 'lewa' : 'prawa'}` : ''}</div>`;
+    <div class="am-info">W talii: <b>${d.draw.length}</b>
+      ${d.shuffle ? '<br><span class="warn">⟳ tasowanie w nowej rundzie</span>' : ''}</div>`;
 }
 
 function renderMons() {
